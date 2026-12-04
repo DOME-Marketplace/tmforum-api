@@ -62,6 +62,62 @@ class QueryParserTest {
 				"The query should have been properly translated.");
 	}
 
+	@ParameterizedTest
+	@MethodSource("rawQueries")
+	public void testRawQueryKeepsEncodedDelimitersLiteral(String rawQuery, String expectedQuery) {
+		GeneralProperties properties = new GeneralProperties();
+		properties.setEncloseQuery(true);
+		properties.setNgsildOrQueryKey("|");
+		properties.setNgsildOrQueryValue("|");
+		properties.setIncludeAttributeInList(false);
+		properties.setUseDotSeperator(false);
+
+		QueryParser qp = new QueryParser(properties);
+		assertEquals(expectedQuery, qp.toNgsiLdQueryFromRaw(MyPojo.class, rawQuery).query());
+	}
+
+	@Test
+	public void testRawQueryRejectsInvalidPercentEncoding() {
+		QueryParser qp = new QueryParser(new GeneralProperties());
+		assertThrows(QueryException.class, () -> qp.toNgsiLdQueryFromRaw(MyPojo.class, "status=100%"));
+	}
+
+	private static Stream<Arguments> rawQueries() {
+		return Stream.of(
+				// percent-encoded delimiters are literal characters of the value
+				Arguments.of("status=a%26b", "status==\"a&b\""),
+				Arguments.of("status=a%3Bb", "status==\"a;b\""),
+				Arguments.of("status=a%3Db", "status==\"a=b\""),
+				Arguments.of("status=a%26b%3Bc%3Dd", "status==\"a&b;c=d\""),
+				// ... also next to real delimiters
+				Arguments.of("status=a%26b&color=Red", "status==\"a&b\";color==\"Red\""),
+				// an encoded < or > after the = is part of the value, not a comparison
+				Arguments.of("status=a%3Cb", "status==\"a<b\""),
+				Arguments.of("status=a%3Eb%3C", "status==\"a>b<\""),
+				// ... while an operator before the = keeps working, encoded or not
+				Arguments.of("temperature<20", "temperature<20"),
+				Arguments.of("temperature%3C20", "temperature<20"),
+				Arguments.of("temperature%3C=20", "temperature<=20"),
+				Arguments.of("temperature>=20&status=a%3Cb", "temperature>=20;status==\"a<b\""),
+				// operators in their fully URL-encoded form, as listed by TMF630 Part 1 (4.4): %3E%3D is >=
+				Arguments.of("temperature%3E%3D20", "temperature>=20"),
+				Arguments.of("temperature%3C%3D20", "temperature<=20"),
+				Arguments.of("temperature%3E10", "temperature>10"),
+				// a client encoding the = between name and value keeps working as before
+				Arguments.of("status%3Dactive", "status==\"active\""),
+				// ... while an encoded >= inside a value stays literal
+				Arguments.of("status=a%3E%3Db", "status==\"a>=b\""),
+				// plain characters are decoded as before; + stays a +
+				Arguments.of("status=it%27s", "status==\"it's\""),
+				Arguments.of("status=a+b", "status==\"a+b\""),
+				Arguments.of("status=a%2525b", "status==\"a%25b\""),
+				// an encoded comma keeps being the OR separator (clients encode OR lists)
+				Arguments.of("status=Active%2CStarted", "status==\"Active\"|status==\"Started\""),
+				// unencoded input is unchanged
+				Arguments.of("status=Active,Started;color=Red", "color==\"Red\"|status==(\"Active\"|\"Started\")")
+		);
+	}
+
 	private static Stream<Arguments> queriesAttributeIncluded() {
 		return Stream.of(
 				// Property attributes queries

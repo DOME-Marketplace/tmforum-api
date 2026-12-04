@@ -140,8 +140,8 @@ public abstract class AbstractApiController<T> {
 			orderBy = queryParser.toOrderBy(entityClass, parameters);
 			if (QueryParser.hasFilter(parameters)) {
 				log.debug("A filter is included in the request.");
-				String queryString = theRequest.getUri().getQuery();
-				queryParams = queryParser.toNgsiLdQuery(entityClass, queryString);
+				String queryString = theRequest.getUri().getRawQuery();
+				queryParams = queryParser.toNgsiLdQueryFromRaw(entityClass, queryString);
 			}
 		}
 		offset = Optional.ofNullable(offset).orElse(DEFAULT_OFFSET);
@@ -213,8 +213,8 @@ public abstract class AbstractApiController<T> {
 			orderBy = queryParser.toOrderBy(queryClass, parameters);
 			if (QueryParser.hasFilter(parameters)) {
 				log.debug("A filter is included in the request.");
-				String queryString = theRequest.getUri().getQuery();
-				queryParams = queryParser.toNgsiLdQuery(queryClass, queryString);
+				String queryString = theRequest.getUri().getRawQuery();
+				queryParams = queryParser.toNgsiLdQueryFromRaw(queryClass, queryString);
 			}
 		}
 		offset = Optional.ofNullable(offset).orElse(DEFAULT_OFFSET);
