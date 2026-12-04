@@ -19,6 +19,8 @@ import javax.smartcardio.ATR;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.util.*;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -191,6 +193,94 @@ public class QueryParser {
         // not part of the query
         parameters.removeAll(wellKnownParams);
         return String.join(TMFORUM_AND, parameters);
+    }
+
+    /**
+     * Private-use characters standing in for a {@code & ; =} that arrived percent-encoded in a request's
+     * query string. Those are the TMForum filter syntax's delimiters: once decoded, a literal one in a
+     * value (e.g. {@code name=a%26b}) is indistinguishable from the delimiter and splits the filter.
+     */
+    private static final char ENCODED_AND = '\uE000';
+    private static final char ENCODED_OR_KEY = '\uE001';
+    private static final char ENCODED_EQUALS = '\uE002';
+    private static final char ENCODED_LESS_THAN = '\uE003';
+    private static final char ENCODED_GREATER_THAN = '\uE004';
+
+    /**
+     * Translates the <b>raw</b> (still percent-encoded) query string of a request. A {@code &}, {@code ;}
+     * or {@code =} that was percent-encoded is a literal character of a value, not TMForum syntax, so it
+     * is protected through the translation and restored in the resulting NGSI-LD query. Everything else is
+     * handled exactly as in {@link #toNgsiLdQuery(Class, String)} - notably, an encoded {@code ,} stays an
+     * OR separator, since common HTTP clients encode the commas of an OR list.
+     *
+     * @param queryClass     class used to resolve the queried attributes
+     * @param rawQueryString the request's query string, as sent (not decoded)
+     * @return the NGSI-LD query parameters
+     * @throws QueryException if the query string is not validly percent-encoded
+     */
+    public QueryParams toNgsiLdQueryFromRaw(Class<?> queryClass, String rawQueryString) {
+        String protectedQuery = protectEncodedComparisons(rawQueryString)
+                .replaceAll("(?i)%26", String.valueOf(ENCODED_AND))
+                .replaceAll("(?i)%3B", String.valueOf(ENCODED_OR_KEY))
+                .replaceAll("(?i)%3D", String.valueOf(ENCODED_EQUALS));
+        String decoded;
+        try {
+            // a "+" is a plain "+" in a URI query (only form-encoding turns it into a space)
+            decoded = URLDecoder.decode(protectedQuery.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw new QueryException("The query string is not validly percent-encoded.");
+        }
+        QueryParams params = toNgsiLdQuery(queryClass, decoded);
+        Map<String, String> booleanFilters = params.booleanFilters() == null ? null
+                : params.booleanFilters().entrySet().stream()
+                .collect(Collectors.toMap(e -> restoreEncoded(e.getKey()), e -> restoreEncoded(e.getValue())));
+        return new QueryParams(restoreEncoded(params.id()), restoreEncoded(params.type()),
+                restoreEncoded(params.query()), booleanFilters);
+    }
+
+    /**
+     * Resolves, per parameter, which percent-encoded characters belong to the filter <em>syntax</em> and which
+     * to the <em>value</em>. Everything before the parameter's first literal {@code =} is the attribute and
+     * its operator; everything after is the value:
+     * <ul>
+     *     <li>In the operator part, the fully encoded forms TMF630 Part 1 (4.4) lists are kept as operators:
+     *     {@code %3E%3D} is {@code >=} and {@code %3C%3D} is {@code <=}. A parameter without any literal
+     *     {@code =} but with an encoded one ({@code status%3Dactive}) keeps that first {@code %3D} as its
+     *     {@code =}, as the plain decoding always did.</li>
+     *     <li>In the value part, an encoded {@code <} or {@code >} is a character of the value, not a
+     *     comparison (e.g. {@code name=a%3Cb}).</li>
+     * </ul>
+     */
+    private static String protectEncodedComparisons(String rawQueryString) {
+        // the raw & and ; are the parameter separators; the encoded ones are literal and not matched
+        StringBuilder result = new StringBuilder();
+        for (String chunk : rawQueryString.split("(?<=[&;])")) {
+            int equalsIndex = chunk.indexOf('=');
+            String operatorPart = equalsIndex < 0 ? chunk : chunk.substring(0, equalsIndex + 1);
+            String valuePart = equalsIndex < 0 ? "" : chunk.substring(equalsIndex + 1);
+
+            operatorPart = operatorPart
+                    .replaceAll("(?i)%3C%3D", "<=")
+                    .replaceAll("(?i)%3E%3D", ">=");
+            if (equalsIndex < 0) {
+                // no literal "=": the first encoded one has to be the one separating attribute and value
+                operatorPart = operatorPart.replaceFirst("(?i)%3D", "=");
+            }
+            valuePart = valuePart
+                    .replaceAll("(?i)%3C", String.valueOf(ENCODED_LESS_THAN))
+                    .replaceAll("(?i)%3E", String.valueOf(ENCODED_GREATER_THAN));
+            result.append(operatorPart).append(valuePart);
+        }
+        return result.toString();
+    }
+
+    private static String restoreEncoded(String value) {
+        return value == null ? null : value
+                .replace(ENCODED_LESS_THAN, '<')
+                .replace(ENCODED_GREATER_THAN, '>')
+                .replace(ENCODED_AND, '&')
+                .replace(ENCODED_OR_KEY, ';')
+                .replace(ENCODED_EQUALS, '=');
     }
 
     public QueryParams toNgsiLdQuery(Class<?> queryClass, String queryString) {
