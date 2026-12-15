@@ -230,6 +230,7 @@ public class QueryParser {
         } catch (IllegalArgumentException e) {
             throw new QueryException("The query string is not validly percent-encoded.");
         }
+        validateFilterValues(decoded);
         QueryParams params = toNgsiLdQuery(queryClass, decoded);
         Map<String, String> booleanFilters = params.booleanFilters() == null ? null
                 : params.booleanFilters().entrySet().stream()
@@ -613,6 +614,37 @@ public class QueryParser {
                     String.format("%s is not a valid %s value for attribute %s.", value, typeName, attribute));
         }
         return trimmedValue;
+    }
+
+    /**
+     * Rejects the filter values that the brokers (Scorpio) cannot evaluate inside the NGSI-LD query: they answer
+     * with an internal error, which would otherwise reach the client as a 500 although the problem is the
+     * requested value. These are any {@code %} (the broker decodes the query a second time and fails on it, or
+     * silently matches something else), any parenthesis, and an apostrophe that is the whole value. An apostrophe
+     * inside a word is evaluated correctly and stays valid. Regex filters ({@code *=}) are not checked.
+     * <p>
+     * Only applied to queries coming from a request: the internal callers of
+     * {@link #toNgsiLdQuery(Class, String)} pass query templates (e.g. {@code callback=%s}) where these
+     * characters are placeholders.
+     *
+     * @param decodedQuery the percent-decoded query string, with the encoded delimiters still protected
+     * @throws QueryException if a filter value cannot be evaluated by the broker
+     */
+    private static void validateFilterValues(String decodedQuery) {
+        for (String param : decodedQuery.split("[&;]")) {
+            int equalsIndex = param.indexOf('=');
+            if (equalsIndex < 0 || param.contains("*=")) {
+                continue;
+            }
+            String value = param.substring(equalsIndex + 1);
+            boolean hasUnsupportedChar = value.indexOf('%') >= 0 || value.indexOf('(') >= 0 || value.indexOf(')') >= 0;
+            boolean hasLoneApostrophe = Arrays.stream(value.split("[,|]", -1)).anyMatch(part -> part.trim().equals("'"));
+            if (hasUnsupportedChar || hasLoneApostrophe) {
+                throw new QueryException(String.format(
+                        "%s is not a supported value, filtering by %%, parentheses or a lone apostrophe is not supported",
+                        param.replaceAll("[\\uE000-\\uE004]", "")));
+            }
+        }
     }
 
     private String encodeStringValue(String value) {
