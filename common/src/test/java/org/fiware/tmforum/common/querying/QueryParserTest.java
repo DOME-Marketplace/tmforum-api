@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
@@ -82,6 +83,24 @@ class QueryParserTest {
 		assertThrows(QueryException.class, () -> qp.toNgsiLdQueryFromRaw(MyPojo.class, "status=100%"));
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"status=%27",                       // a lone apostrophe
+			"status=%27,x",                     // ... or one of several OR values
+			"status=%",                         // the broker decodes the query a second time
+			"status=100%25",
+			"status=a%25b",
+			"status=%2541",                     // would silently match "A" in the broker
+			"status=a%28b",                     // parentheses
+			"status=a%29b",
+			"status=Acme+%28Europe%29+Ltd",
+			"status=%28%29"
+	})
+	public void testRawQueryRejectsValuesTheBrokerCannotFilterBy(String rawQuery) {
+		QueryParser qp = new QueryParser(new GeneralProperties());
+		assertThrows(QueryException.class, () -> qp.toNgsiLdQueryFromRaw(MyPojo.class, rawQuery));
+	}
+
 	private static Stream<Arguments> rawQueries() {
 		return Stream.of(
 				// percent-encoded delimiters are literal characters of the value
@@ -109,8 +128,13 @@ class QueryParserTest {
 				Arguments.of("status=a%3E%3Db", "status==\"a>=b\""),
 				// plain characters are decoded as before; + stays a +
 				Arguments.of("status=it%27s", "status==\"it's\""),
+				// an apostrophe is only a problem when it is the whole value
+				Arguments.of("status=a%27", "status==\"a'\""),
+				Arguments.of("status=%27a%27", "status==\"'a'\""),
+				Arguments.of("status=%27%27", "status==\"''\""),
+				// other special characters the broker evaluates correctly
+				Arguments.of("status=a%5Bb%5D", "status==\"a[b]\""),
 				Arguments.of("status=a+b", "status==\"a+b\""),
-				Arguments.of("status=a%2525b", "status==\"a%25b\""),
 				// an encoded comma keeps being the OR separator (clients encode OR lists)
 				Arguments.of("status=Active%2CStarted", "status==\"Active\"|status==\"Started\""),
 				// unencoded input is unchanged
