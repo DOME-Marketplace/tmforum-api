@@ -85,7 +85,13 @@
         <!-- lazy dev -->
         <version.org.mapstruct>1.4.2.Final</version.org.mapstruct>
         <version.org.projectlombok>1.18.30</version.org.projectlombok>
-        <version.com.google.guava>31.1-jre</version.com.google.guava>
+        <version.com.google.guava>33.7.2-jre</version.com.google.guava>
+
+        <!-- security overrides for versions managed by the micronaut bom -->
+        <netty.version>4.1.137.Final</netty.version>
+        <jackson.version>2.18.11</jackson.version>
+        <jackson.databind.version>2.18.11</jackson.databind.version>
+        <version.ch.qos.logback>1.2.13</version.ch.qos.logback>
 
         <!-- logging -->
         <version.io.kokuwa.micronaut.logging>3.1.0</version.io.kokuwa.micronaut.logging>
@@ -152,6 +158,17 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- security overrides, take precedence over the micronaut bom -->
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-classic</artifactId>
+                <version>${version.ch.qos.logback}</version>
+            </dependency>
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-core</artifactId>
+                <version>${version.ch.qos.logback}</version>
+            </dependency>
             <!-- lazy dev -->
             <dependency>
                 <groupId>org.projectlombok</groupId>
