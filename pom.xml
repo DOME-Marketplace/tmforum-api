@@ -815,7 +815,7 @@
                                     </goals>
                                     <configuration>
                                         <from>
-                                            <image>registry.access.redhat.com/ubi8/openjdk-17:1.11-2</image>
+                                            <image>registry.access.redhat.com/ubi8/openjdk-17:1.24@sha256:80b1ae1248b3ec104a774c4350e07d95a84a22bda696968c8633cf081b7f16c2</image>
                                         </from>
                                         <to>
                                             <image>api</image>
@@ -927,7 +927,7 @@
                             <!-- disables the micronaut plugin extension, that breaks the exectuion individual config -->
                             <configuration combine.self="override">
                                 <from>
-                                    <image>registry.access.redhat.com/ubi8/openjdk-17:1.23-3</image>
+                                    <image>registry.access.redhat.com/ubi8/openjdk-17:1.24@sha256:80b1ae1248b3ec104a774c4350e07d95a84a22bda696968c8633cf081b7f16c2</image>
                                     <platforms>
                                         <platform>
                                             <architecture>amd64</architecture>
