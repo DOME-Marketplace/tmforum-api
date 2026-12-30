@@ -1,7 +1,6 @@
 package org.fiware.tmforum.customermanagement;
 
 import io.github.wistefan.mapping.MappingException;
-import org.checkerframework.checker.units.qual.C;
 import org.fiware.customermanagement.model.*;
 import org.fiware.tmforum.common.domain.Characteristic;
 import org.fiware.tmforum.common.domain.subscription.TMForumSubscription;

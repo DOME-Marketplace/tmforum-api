@@ -1,7 +1,6 @@
 package org.fiware.tmforum.common.querying;
 
 import lombok.Data;
-import org.checkerframework.checker.units.qual.A;
 
 import java.util.ArrayList;
 import java.util.HashSet;
