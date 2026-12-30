@@ -85,7 +85,19 @@
         <!-- lazy dev -->
         <version.org.mapstruct>1.4.2.Final</version.org.mapstruct>
         <version.org.projectlombok>1.18.30</version.org.projectlombok>
-        <version.com.google.guava>31.1-jre</version.com.google.guava>
+        <version.com.google.guava>33.7.2-jre</version.com.google.guava>
+
+        <!-- security overrides for versions managed by the micronaut bom -->
+        <netty.version>4.1.137.Final</netty.version>
+        <jackson.version>2.18.11</jackson.version>
+        <jackson.databind.version>2.18.11</jackson.databind.version>
+        <version.ch.qos.logback>1.2.13</version.ch.qos.logback>
+        <!-- transitive dependencies of minio -->
+        <version.org.bouncycastle>1.85</version.org.bouncycastle>
+        <version.org.xerial.snappy>1.1.10.9</version.org.xerial.snappy>
+        <!-- minio 8.6 uses okhttp 5: Maven needs the -jvm artifact and a matching kotlin -->
+        <version.com.squareup.okhttp3>5.1.0</version.com.squareup.okhttp3>
+        <kotlin.version>2.2.0</kotlin.version>
 
         <!-- logging -->
         <version.io.kokuwa.micronaut.logging>3.1.0</version.io.kokuwa.micronaut.logging>
@@ -125,7 +137,7 @@
         <version.org.apache.maven.plugins.maven-javadoc-plugin>3.2.0
         </version.org.apache.maven.plugins.maven-javadoc-plugin>
         <version.com.google.code.findbugs.annotations>3.0.1u2</version.com.google.code.findbugs.annotations>
-        <version.io.minio.minio>8.5.7</version.io.minio.minio>
+        <version.io.minio.minio>8.6.0</version.io.minio.minio>
         <coveralls.token>myToken</coveralls.token>
         <jacoco.reportFolder>${project.parent.build.directory}/jacoco/${artifactId}</jacoco.reportFolder>
         <jacoco.utReportFile>${jacoco.reportFolder}/test.exec</jacoco.utReportFile>
@@ -152,6 +164,37 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- security overrides, take precedence over the micronaut bom -->
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-classic</artifactId>
+                <version>${version.ch.qos.logback}</version>
+            </dependency>
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-core</artifactId>
+                <version>${version.ch.qos.logback}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>${version.org.bouncycastle}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${version.org.xerial.snappy}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp</artifactId>
+                <version>${version.com.squareup.okhttp3}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp-jvm</artifactId>
+                <version>${version.com.squareup.okhttp3}</version>
+            </dependency>
             <!-- lazy dev -->
             <dependency>
                 <groupId>org.projectlombok</groupId>
@@ -815,7 +858,7 @@
                                     </goals>
                                     <configuration>
                                         <from>
-                                            <image>registry.access.redhat.com/ubi8/openjdk-17:1.11-2</image>
+                                            <image>registry.access.redhat.com/ubi8/openjdk-17:1.24@sha256:80b1ae1248b3ec104a774c4350e07d95a84a22bda696968c8633cf081b7f16c2</image>
                                         </from>
                                         <to>
                                             <image>api</image>
@@ -927,7 +970,7 @@
                             <!-- disables the micronaut plugin extension, that breaks the exectuion individual config -->
                             <configuration combine.self="override">
                                 <from>
-                                    <image>registry.access.redhat.com/ubi8/openjdk-17:1.23-3</image>
+                                    <image>registry.access.redhat.com/ubi8/openjdk-17:1.24@sha256:80b1ae1248b3ec104a774c4350e07d95a84a22bda696968c8633cf081b7f16c2</image>
                                     <platforms>
                                         <platform>
                                             <architecture>amd64</architecture>
